@@ -2,12 +2,10 @@ import java.util.*;
 
 public class ExpressionEvaluator {
 
-    // Token types
     enum TokenType {
         NUMBER, VARIABLE, PLUS, MINUS, MULT, DIV, POW, LPAREN, RPAREN, EOF
     }
 
-    // Token class
     static class Token {
         TokenType type;
         String value;
@@ -22,7 +20,6 @@ public class ExpressionEvaluator {
         }
     }
 
-    // Lexer: Converts a string into tokens
     static class Lexer {
         private final String input;
         private int pos = 0;
@@ -78,7 +75,6 @@ public class ExpressionEvaluator {
         }
     }
 
-    // Parser & Evaluator combined
     static class Parser {
         private final Lexer lexer;
         private Token currentToken;
@@ -98,15 +94,15 @@ public class ExpressionEvaluator {
             }
         }
 
+        double parseExpression() {
+            return expr();
+        }
+
         // Grammar:
         // expr   : term ((PLUS | MINUS) term)*
         // term   : factor ((MULT | DIV) factor)*
         // factor : base (POW factor)?
-        // base   : NUMBER | VARIABLE | LPAREN expr RPAREN | MINUS factor
-
-        double parseExpression() {
-            return expr();
-        }
+        // base   : NUMBER | VARIABLE | FUNCTION LPAREN expr RPAREN | LPAREN expr RPAREN | MINUS factor
 
         private double expr() {
             double result = term();
@@ -154,8 +150,17 @@ public class ExpressionEvaluator {
                     eat(TokenType.NUMBER);
                     return Double.parseDouble(token.value);
                 case VARIABLE:
+                    // Could be a variable or a function
+                    String name = token.value;
                     eat(TokenType.VARIABLE);
-                    return variables.getOrDefault(token.value, 0.0);
+                    if (currentToken.type == TokenType.LPAREN) {
+                        eat(TokenType.LPAREN);
+                        double arg = expr();
+                        eat(TokenType.RPAREN);
+                        return evalFunction(name, arg);
+                    } else {
+                        return variables.getOrDefault(name, 0.0);
+                    }
                 case LPAREN:
                     eat(TokenType.LPAREN);
                     double val = expr();
@@ -168,15 +173,27 @@ public class ExpressionEvaluator {
                     throw new RuntimeException("Unexpected token: " + token);
             }
         }
+
+        private double evalFunction(String name, double arg) {
+            switch (name.toLowerCase()) {
+                case "sin": return Math.sin(Math.toRadians(arg));
+                case "cos": return Math.cos(Math.toRadians(arg));
+                case "tan": return Math.tan(Math.toRadians(arg));
+                case "sqrt": return Math.sqrt(arg);
+                case "log": return Math.log(arg);
+                case "abs": return Math.abs(arg);
+                default: throw new RuntimeException("Unknown function: " + name);
+            }
+        }
     }
 
-    // Main Program
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
         Map<String, Double> variables = new HashMap<>();
 
-        System.out.println("🔢 Welcome to the Java Expression Evaluator!");
-        System.out.println("Supports +, -, *, /, ^, parentheses, and variables (like x, y).");
+        System.out.println("🔢 Java Expression Evaluator (with Functions)");
+        System.out.println("Supports +, -, *, /, ^, parentheses, variables, and functions:");
+        System.out.println("sin(x), cos(x), tan(x), sqrt(x), log(x), abs(x)");
         System.out.println("Type 'exit' to quit.\n");
 
         while (true) {
@@ -185,7 +202,6 @@ public class ExpressionEvaluator {
             if (input.equalsIgnoreCase("exit")) break;
 
             try {
-                // Variable assignment (e.g., x = 5)
                 if (input.contains("=")) {
                     String[] parts = input.split("=");
                     String varName = parts[0].trim();
